@@ -4,25 +4,29 @@ title: Co-abundance or co-response?
 ---
 
 ## A note on scope
+
 This work uses an unpublished dataset from a manuscript in preparation. Empirical results are reported qualitatively here instead of using specific values. The detailed analysis pipeline including the data preprocessing and subsetting is not shared. The applied results are presented in the accompanying course presentation.
 
 The derivation, the methodological argument, and the simulations below are complete and self-contained: they do not depend on the dataset, and the simulation code is included in full.
 
 ## Problem and motivation
-In an ex vivo fermentation experiment where a subject's microbiota is incubated under controlled conditions outside the body, the variation between subjects can be far larger than the treatment effect being measured. Design choices in this field can keep inter-individual variation out of the analysis. Across 27 studies using continuous multi-staged in vitro fermentation models, donor numbers ranged from 1 to 12 ([Zhang et al. 2025](https://www.sciencedirect.com/science/article/pii/S0271531725000193)). Pooling stool from several volunteers into a single inoculum ([Whitman et al. 2024](https://doi.org/10.3390/nu16081159) combined material from 30) is a practice to remove it. In both cases, a treatment effect can be detected without the subject term becoming a problem.
+
+In an ex vivo fermentation experiment where a subject's microbiota is incubated under controlled conditions outside the body, the variation between subjects can be far larger than the treatment effect being measured. Design choices in this field can keep inter-individual variation out of the analysis. Across 27 studies using continuous multi-staged in vitro fermentation models, donor numbers ranged from 1 to 12 ([Zhang et al. 2025](https://www.sciencedirect.com/science/article/pii/S0271531725000193)). Pooling stool from several volunteers into a single inoculum ([Whitman et al. 2024](https://doi.org/10.3390/nu16081159)) combined material from 30) is a practice to remove it. In both cases, a treatment effect can be detected without the subject term becoming a problem.
 
 The current study used 20 subjects, with each subject's fecal sample divided into 5 groups and 5 replicates per group. It has more subjects than any referenced studies above. The resulting dataset therefore retains large, naturally occurring inter-individual variation, and at this scale it becomes the dominant source of variance, which is large enough that any correlation estimated across pooled samples is likely measuring it rather than the treatment response.
 
 The current pipeline uses a guild-based analysis ([Wu et al. 2021](https://doi.org/10.1186/s13073-021-00840-y)) to look for groups of co-abundant bacteria and treat them as functional guilds, or co-abundance groups (CAGs). However, constructing a CAG means choosing a correlation method, and that choice determines what the resulting groups represent: bacteria that respond to treatment together, or bacteria that are simply abundant in the same hosts.
 
-Sequences differing by as little as a single base pair are treated as distinct features, referred to as amplicon sequence variants (ASVs) [Wang et al. 2018](https://doi.org/10.7287/peerj.preprints.26872v1).
+Sequences differing by as little as a single base pair are treated as distinct features, referred to as amplicon sequence variants (ASVs) ([Wang et al. 2018](https://doi.org/10.7287/peerj.preprints.26872v1)).
 
 ## Methodology
 
 ### Partitioning the variance
-Variance was partitioned by multifactorial PERMANOVA across subject, treatment, and interaction, with permutations restricted within subject to respect the repeated-measures structure [Anderson 2017](https://doi.org/10.1002/9781118445112.stat07841).
+
+Variance was partitioned by multifactorial PERMANOVA across subject, treatment, and interaction, with permutations restricted within subject to respect the repeated-measures structure ([Anderson 2017](https://doi.org/10.1002/9781118445112.stat07841)).
 
 ### What a correlation between two ASVs estimates
+
 Writing one ASV's abundance as $$x_j = a_j + \beta_j \text{trt} + e_j$$ gives a subject baseline, a treatment response, and noise.
 
 Taking the covariance between two ASVs across pooled samples:
@@ -37,9 +41,9 @@ $$\text{Cov}(x_j, x_k \mid \text{subject}) = \beta_j\beta_k \text{Var}(\text{trt
 
 ### Two estimators
 
-**SparCC** estimates the left-hand side of the decomposition above: the covariance between two ASVs across pooled samples, with the compositional constraint accounted for [Friedman & Alm 2012](https://doi.org/10.1371/journal.pcbi.1002687). It makes no distinction between the between-subject and treatment-driven terms, so when the first dominates, that is largely what the estimate reflects.
+**SparCC** estimates the left-hand side of the decomposition above: the covariance between two ASVs across pooled samples, with the compositional constraint accounted for ([Friedman & Alm 2012](https://doi.org/10.1371/journal.pcbi.1002687)). It makes no distinction between the between-subject and treatment-driven terms, so when the first dominates, that is largely what the estimate reflects.
 
-**Repeated measures correlation (rmcorr)** estimates the conditional version. It is an ANCOVA with subject-specific intercepts and a single common slope: the intercepts absorb the between-subject differences, leaving the within-subject association as the slope [Bakdash & Marusich 2017](https://doi.org/10.3389/fpsyg.2017.00456). 
+**Repeated measures correlation (rmcorr)** estimates the conditional version. It is an ANCOVA with subject-specific intercepts and a single common slope: the intercepts absorb the between-subject differences, leaving the within-subject association as the slope ([Bakdash & Marusich 2017](https://doi.org/10.3389/fpsyg.2017.00456)). 
 
 The reported coefficient is
 
@@ -47,12 +51,9 @@ $$r_{rm} = \text{sign}(\beta_1)\sqrt{\frac{SS_x}{SS_x + SS_{error}}}$$
 
 which is the signed square root of the partial R-squared for x after subject. In other words, a partial correlation adjusting for subject. Note that subject's sum of squares appears nowhere in that ratio, which is the mechanism by which between-subject structure is excluded.
 
-Since rmcorr is not designed for microbiome data, it does not account for compositionality. Thus, the robust centered log-ratio (rclr) transform is applied first to move the data out of the simplex [Martino et al. 2019](https://doi.org/10.1128/mSystems.00016-19). 
+Since rmcorr is not designed for microbiome data, it does not account for compositionality. Thus, the robust centered log-ratio (rclr) transform is applied first to move the data out of the simplex ([Martino et al. 2019](https://doi.org/10.1128/mSystems.00016-19)). 
 
-### AI-assisted validation
-Each methodological claim in this post was checked by simulation before being asserted. The procedure was the same in every case: state the mechanism precisely enough to generate data under it, generate that data with one parameter varied and everything else held fixed, and check whether the predicted behaviour appears. Where it did not, the claim was dropped.
-
-An AI assistant (Claude) was used to draft and run these simulations and to specify the null under which each claim should fail. Three checks are reported below: whether increasing between-subject variation can reverse the sign of a pooled correlation; whether forming guilds by correlation and then testing those same guilds for coherent response is circular; and whether the nested F test is correctly calibrated under the specification used here. The second and third were run specifically against claims it would have been convenient to assume, and one of them overturned a result that had been treated as a finding.
+SparCC requires independent samples and is therefore applied to subsets, whereas rmcorr uses the full repeated-measures data. The two estimators consequently see different numbers of samples.
 
 ### Evaluating guild coherence
 
@@ -65,6 +66,12 @@ Rather than referring the statistic to an F distribution, the null was built by 
 The permutation is restricted because free permutation would treat labels as exchangeable across subjects, not only within them, reintroducing the very problem this post is about.
 
 This is a controlled comparison: the same test, on identical data, applied to guilds built by each correlation method, with only the membership differing.
+
+### AI-assisted validation
+
+Each methodological claim in this post was checked by simulation before being asserted. The procedure was the same in every case: state the mechanism precisely enough to generate data under it, generate that data with one parameter varied and everything else held fixed, and check whether the predicted behaviour appears. Where it did not, the claim was dropped.
+
+An AI assistant (Claude) was used to draft and run these simulations and to specify the null under which each claim should fail. Two checks are reported below: whether increasing between-subject variation can reverse the sign of a pooled correlation; whether forming guilds by correlation and then testing those same guilds for coherent response is circular; and whether the nested F test is correctly calibrated under the specification used here. 
 
 ## Results and findings
 
@@ -154,12 +161,14 @@ for host_sd in [0.0, 0.5, 1.0, 1.6, 2.0, 3.0, 6.0]:
 
 Sets of guilds were constructed from each estimator and put through the same coherence test, with membership the only thing differing between the two fits. The SparCC-derived guilds behaved as the decomposition predicts: median alignment among member responses, which is a measure of whether members share the same treatment coefficient, was only moderate, and the subject-specific parameters in the nested model absorbed a substantial share of the remaining variance. This means members of the same guild were not responding to treatment as a unit. Guilds built from repeated measures correlation reversed both measures: alignment was high and close to its ceiling, and the extra parameters added little. The ordering held on both metrics, and the gap was large.
 
-The formal test is less decisive than the continuous measures. Under either estimator only a few guilds cleared the significance threshold, and the counts are too low to support a formal comparison between methods. The test as specified fits subject as a main effect rather than as a subject-by-ASV interaction, which simulation indicates is conservative. Separately, the number of guilds recovered differs across networks in a way that is confounded with the number of samples contributing to each network, so guild counts are not comparable across rows.
+The formal test is less decisive than the continuous measures. Under either estimator only a few guilds cleared the significance threshold, and the counts are too low to support a formal comparison between methods. The test as specified fits subject as a main effect rather than as a subject-by-ASV interaction, which simulation indicates is conservative. Separately, the number of guilds recovered differs across methods in a way that is confounded with the number of samples contributing to each, so guild counts are not comparable.
 
 ### Addressing circularity
-The simulation under the null gave rejection rates at nominal level, both on the same data and on held-out data. This avoids the circularity argument that I am forming guilds by correlation and testing those same guilds for coherent responses.
+
+The simulation under the null gave rejection rates at nominal level, both on the same data and on held-out data. This avoids the circularity argument that Guilds are formed by correlation and testing those same guilds for coherent responses.
 
 ## Discussion and conclusions
+
 ### Individualized response and the cost of pooling donors
 
 The inter-individual differences in gut microbiome composition are well established. The interaction term adds that the response is individualized too. This leads to concerns on a practice adopted specifically to improve reproducibility: pooling fecal samples from several donors into a single inoculum, or pooling samples across donors at the analysis stage, in order to reduce between-subject variability.
@@ -169,17 +178,14 @@ The significant interaction term means the treatment response is not a common ef
 The analysis-stage version of this problem is demonstrated directly above. The simulation shows that the between-subject term can dominate the treatment response. The inoculum-pooling version follows by the same logic but was not tested here.
 
 ### Choosing an estimand
+
 Guilds built from the within-subject estimator showed substantially lower partial R2 and higher alignment than those built from the pooled estimator. However, both methods estimate a correlation. The only difference is which correlation they are measuring. In a repeated-measures design, the covariance between two ASVs has several sources, and no estimator can be called correct without first stating which source is of interest. The choice is therefore between estimands: co-abundance across individuals, or co-response within them.
 
 ### Limitations
+
 Conditioning on subject removes between-subject variation by design, so this estimator is not suitable for questions about whether diseased and healthy microbiomes respond differently.
 
 The power of the per-guild coherence test was not characterized. It depends on the number of subjects and on guild size rather than total sample count. Neither was varied in simulation, so the low pass rates cannot be attributed to the conservative test alone.
-
-
-
-
-## References
 
 ## References
 
